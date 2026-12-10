@@ -10,8 +10,8 @@ no runtime dependencies. One entry, tree-shakeable named exports.
 | Money | `formatUsd`, `parseUsd` (micro-US-dollars) |
 | Time | `formatDateTime`, `formatDate`, `formatClock`, `formatWindow`, `toLocalInput`, `fromLocalInput`, `dayKey`, `offsetMinutes`, `isZone`, `browserZone` |
 | Calendar | `monthGrid`, `shiftMonth`, `monthNames`, `weekdayNames`, `MONTHS`, `WEEKDAYS` |
-| Async | `createGeneration` (the latest call wins), `createOperationScope` (explicit invalidation), `fetchJson`, `fetchWithTimeout`, `readBoundedText`, `readBoundedJson`, `HttpError` |
-| Errors, text | `errorMessage`, `humanize`, `formatBytes`, `isObj`, `str` |
+| Async | `createGeneration` (the latest call wins), `createOperationScope` (explicit invalidation), `fetchJson`, `describeUrl`, `fetchWithTimeout`, `readBoundedText`, `readBoundedJson`, `HttpError` |
+| Errors, text | `errorMessage`, `parseProblem`, `describeProblem` (RFC 9457), `humanize`, `formatBytes`, `isObj`, `str` |
 | Browser | `safeStorage`, `safeFileName`, `triggerDownload` |
 | Links | `safeHref`, `safePath`, `safeIcon`, `suiExplorerUrl`, `walruscanBlobUrl`, `truncateMiddle` |
 | Status | `parseSnapshot`, `isStatusLevel`, `STATUS_LABEL`, `STATUS_HEADLINE` and the `Status*` types |
@@ -51,7 +51,7 @@ account change) does.
 ## Fetching
 
 `fetchJson(url, { timeoutMs, fetcher, init, maxBytes })` asks for JSON without credentials or cache, bounds the headers and the body
-by a timeout, throws `HttpError` (with `status`) for a non-2xx response, and names the URL for a timeout or invalid JSON.
+by a timeout, throws `HttpError` (with `status`) for a non-2xx response, and names the request for a timeout, an oversized body or invalid JSON by its origin only (`describeUrl`), never its user name, path or query, because an address can carry a credential.
 
 ## Links
 

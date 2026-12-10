@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-10
+
+### Fixed
+
+- `fetchJson` no longer repeats the whole address in a timeout, oversized-body or invalid-JSON message: it names the origin only (a user name, password, path or query can carry a credential). An echo test covers it (CONF lens, audit F10).
+
+### Added
+
+- `describeUrl(url)` (`src/fetch.ts`): names a request by its origin only, for messages, logs and pages.
+- `parseProblem(response)` and `describeProblem(problem, { known })` (`src/problem.ts`): RFC 9457 problem details. The parser reads `application/problem+json` (at most 64 KiB), answers anything else (an HTML page from a proxy, an empty or invalid body) as `about:blank` with the HTTP status and its phrase, lets the HTTP status win over the body's, keeps `detail` as text, and offers `type` and `instance` as links only when `safeHref` accepts them; the renderer maps a problem type to a plain sentence and a next step from a table the caller supplies, and uses the title for an unknown type (INTEROP_PRIMITIVES.md P1, FU-0185). Tests use RFC 9457's own examples.
+
+### Security
+
+- `package-lock.json`: minimatch 11.0.12 (the low advisory GHSA-3924-r96c-gp9w covered 11.0.6 to 11.0.9); `npm audit` reports 0 vulnerabilities.
+
+### Changed
+
+- The CI dependency gate copy in `.github/audit-gate.mjs` is now byte-identical to `@meddleware/frontend-config`'s `mw-audit-gate`, which the workspace checks (FU-0196).
+
 ## [0.0.5] - 2026-11-27
 
 ### Changed

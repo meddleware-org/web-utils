@@ -1,7 +1,7 @@
 // @meddleware/web-utils — framework-free helpers shared by the Meddleware frontends. No Vue, no DOM at import time, no side effects.
 //
 // This file only re-exports: one module per concern, so a consumer (or a bundler) can tell what it uses. The groups below are exact money
-// (`fixed`, `coin`, `usd`), time (`time`, `calendar`), failure and race handling (`errors`, `async`, `fetch`), untrusted input (`storage`,
+// (`fixed`, `coin`, `usd`), time (`time`, `calendar`), failure and race handling (`errors`, `problem`, `async`, `fetch`), untrusted input (`storage`,
 // `guards`, `safe-href`, `status`), display (`text`, `truncate`, `explorer`, `download`) and the network status the pages share
 // (`network-status`). The URL helpers `safeHref`, `safePath`, `safeIcon`, `suiExplorerUrl` and `walruscanBlobUrl` are named in
 // `@meddleware/eslint-config`'s `URL_HELPERS`: renaming one breaks every app's lint (CLAUDE.md, "Names are load-bearing").
@@ -28,9 +28,12 @@ export type { FormatOptions } from './time.js'
 export { monthGrid, shiftMonth, monthNames, weekdayNames, MONTHS, WEEKDAYS } from './calendar.js'
 export type { Cell } from './calendar.js'
 export { errorMessage } from './errors.js'
+// RFC 9457 problem details: read an error response, then say it in plain words from the caller's own table (INTEROP_PRIMITIVES.md P1).
+export { parseProblem, describeProblem } from './problem.js'
+export type { Problem, Described, KnownProblem } from './problem.js'
 export { createGeneration, createOperationScope } from './async.js'
 export type { Generation, OperationScope, OperationToken } from './async.js'
-export { DEFAULT_MAX_JSON_BYTES, HttpError, fetchJson, fetchWithTimeout, readBoundedText, readBoundedJson } from './fetch.js'
+export { DEFAULT_MAX_JSON_BYTES, HttpError, describeUrl, fetchJson, fetchWithTimeout, readBoundedText, readBoundedJson } from './fetch.js'
 export type { FetchJsonOptions } from './fetch.js'
 export { safeStorage } from './storage.js'
 export { isObj, str } from './guards.js'

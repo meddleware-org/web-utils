@@ -4,13 +4,13 @@
 **Project:** repos/web-utils (`@meddleware/web-utils`) — framework-free helpers shared by every frontend and client library: exact bigint amounts, dates and time zones, bounded fetch, stale-result guards, safe link and storage helpers, status parsing.
 **Project type:** TS library (ships `src/` and generated `.d.ts`; no runtime dependencies)
 **Template:** AUDIT_TEMPLATE.md (2026-11-01) + AUDIT_TEMPLATE_TS.md (2026-11-01). Not triggered: `AUDIT_TEMPLATE_SUI_CLIENT.md` — the package builds explorer links and formats amounts, but never builds or signs a PTB, reads Move objects or events, or verifies a Sui signature (the chain is only ever *named* in a URL); `AUDIT_TEMPLATE_VUE.md` and `AUDIT_TEMPLATE_A11Y.md` — no Vue, no rendering (the helpers return strings; the consumer renders them); `AUDIT_TEMPLATE_IMG.md` — no image.
-Added 2026-11-21 (Part B documentation pass): `AUDIT_TEMPLATE_DOCS.md` (2026-11-20); `AUDIT_TEMPLATE_RFC.md` (2026-11-19), partial: dates and time zones, URLs, JSON, HTTP fetch behaviour and the status snapshot; `AUDIT_TEMPLATE_IOP.md` (2026-11-19), partial: public API and versioning; `AUDIT_TEMPLATE_PRIV.md` (2026-11-20), partial: what the helpers store, request or log on a consumer's behalf (browser storage access, one outbound fetch helper).
+Added 2026-11-21 (Part B documentation pass): `AUDIT_TEMPLATE_DOCS.md` (2026-11-20); `AUDIT_TEMPLATE_RFC.md` (2026-11-19), partial: dates and time zones, URLs, JSON, HTTP fetch behaviour and the status snapshot; `AUDIT_TEMPLATE_IOP.md` (2026-11-19), partial: public API and versioning; `AUDIT_TEMPLATE_PRIV.md` (2026-11-20), partial: what the helpers store, request or log on a consumer's behalf (browser storage access, one outbound fetch helper). Added 2026-12-10: `AUDIT_TEMPLATE_CONF.md` (2026-11-26), full (the package takes injected addresses, limits and a fetcher; it reads no environment).
 **Deployment status:** *(Current, 2026-11-21: npm **`0.0.4` is `latest`** (SLSA v1 provenance; tag `v0.0.4` → `c004e03`); the commits since the tag change documentation, CI and audit text, and two comments under `src/` (the "Meddleware" spelling); no code. Fifteen consumers, all `^0.0.4`: `dev-site` (a development dependency) and, as dependencies, access-gate-ui, content-hub-ui, dashboard-ui, landing-site, link-in-bio-ui, roadmap-site, sealed-storage-ui, status-ui, token-issuance-ui, treasury-ui, ui, wallet-adapter, walrus-storage-kit, walrus-storage-ui. Dependabot group #2 (two updates) is open with CI green. The two paragraphs below are history.)* *(Earlier, 2026-11-05: `0.0.2` is released to npm with provenance (CI green, trusted publishing); consumers take it through their own 2026-11-05 releases. The text below is the earlier history, kept as written.)* npm `@meddleware/web-utils` 0.0.1 (released 2026-10-31, tag `v0.0.1`, publish run green, provenance attestation present on the registry — `slsa.dev/provenance/v1` — checked 2026-11-01). The registry also lists two placeholder versions, `0.0.0-rename.0` and `0.0.0-stage`, from the name reservation (F6). Unreleased on `main`: the fixes of this audit (F1–F4), which ship as 0.0.2. Consumers (all `^0.0.1`, an exact pin on 0.0.x): ui, wallet-adapter, walrus-storage-kit, access-gate-ui, dashboard-ui, landing-site, roadmap-site, content-hub-ui, treasury-ui, status-ui, token-issuance-ui, sealed-storage-ui, walrus-storage-ui.
 **Review date:** 2026-11-01; Part B documentation pass 2026-11-21 (DOCS, RFC, IOP and PRIV lenses first applied)
 **Reviewer:** Internal review
 **Severity ceiling:** Medium — the package holds no keys, makes no request of its own, and decides nothing on-chain. The worst realistic defect is a wrong amount or a mis-validated link shown or submitted by a consumer, and every consumer's amount still passes the wallet prompt and the chain.
 **Status:** first-pass baseline 2026-11-01 (0.0.2 released 2026-11-05) (the package was extracted from copies in ten repos on 2026-10-31; this is its first audit). 8 findings (2 Positive): 5 RESOLVED in source (released with 0.0.2), 1 ADJUDICATED, 1 DEFERRED (maintainer-only).
-Documentation pass 2026-11-21 (0.0.4 current): F9 found and resolved (unreleased). Recount: 9 findings (1 Positive: F7; the "2 Positive" above was a miscount): 6 RESOLVED, 1 ADJUDICATED (F5), 1 DEFERRED (F6).
+Documentation pass 2026-11-21 (0.0.4 current): F9 found and resolved (unreleased). Recount: 9 findings (1 Positive: F7; the "2 Positive" above was a miscount): 6 RESOLVED, 1 ADJUDICATED (F5), 1 DEFERRED (F6). CONF lens 2026-12-10: F10 found and resolved (unreleased): 10 findings, 7 RESOLVED.
 
 **Front matter (DOCS, RFC, IOP and PRIV lenses, added 2026-11-21):**
 
@@ -23,6 +23,9 @@ Documentation pass 2026-11-21 (0.0.4 current): F9 found and resolved (unreleased
 | Deviations | none |
 | Drafts relied on | none |
 | Data a person can take away | none: the package holds no data about anyone |
+| Configuration surface (CONF, added 2026-12-10) | no environment, file or global: every value is a function argument or an options object (`FetchJsonOptions`: `timeoutMs`, `maxBytes`, `fetcher`, `init`; the `network` and `kind` arguments of the explorer helpers; the `known` set of `describeProblem`), with its default in the one module that uses it |
+| Values that can carry a credential (CONF) | the `url` passed to `fetchJson`, `fetchWithTimeout` and `safeHref`; the `init.headers` a caller adds. Each is read only to make the request or the link; none is stored. A failure names the origin only (`describeUrl`, F10) |
+| Echo check (CONF) | `tests/fetch.test.ts`, "never repeats a credential in the address when a request fails": a user name, a password, a token in the path, a key in the query and a fragment, through the not-JSON, oversized and timed-out failures; and `describeUrl`'s own cases |
 
 ---
 
@@ -114,7 +117,7 @@ Environment and commands (2026-11-21, Node 24.13 locally, Node 26 in CI): `npm c
 **Remediation / evidence:** adjudicated — runtime re-validation of a closed union adds nothing the encoding does not already give. Tests assert the encoding of hostile ids.
 
 ### F6 — Placeholder npm versions
-**Severity:** Info   **Disposition:** DEFERRED
+**Severity:** Info   **Disposition:** DEFERRED (FU-0008)
 **Where:** npm registry — `0.0.0-rename.0`, `0.0.0-stage`.
 **Issue:** created by the name-reservation procedure (`scripts/npm-rename.sh place`, PUBLISHING.md: `0.0.0-rename.0` under the `placeholder` tag, plus `0.0.0-stage`) before the trusted publisher existed; eighteen packages carry the same pair. They are installable by exact version only (`latest` is the real release) and contain no code.
 **Remediation / evidence:** deprecate them with a message pointing at the latest release (`npm deprecate`) — a credentialed npm action, so it is the maintainer's: `OPERATOR_TASKS.md`, npm housekeeping item 3, with the exact command and the list of all eighteen packages. Cosmetic; not a mainnet gate.
@@ -145,6 +148,13 @@ comments removed everywhere else, the YAML parses to identical values, and `.git
 **Issue:** (1) the README's export table omitted `networkAvailability` and its three types, `DEFAULT_MAX_JSON_BYTES`, `DEFAULT_TRUNCATE_CHARS` and the option and shape types (seventeen of the seventy-one names exported from `src/index.ts` appeared nowhere in the README); it also had no Development section; (2) CLAUDE.md had no Commands or Related section; (3) this audit gave 0.0.2 as current, 15 test files and 16 modules, and a consumer list that predates `link-in-bio-ui`; (4) the audit-gate copy was an un-annotated duplicate of the shared text.
 **Impact:** none on the code. A consumer reading the README could not find `networkAvailability`, which the dashboard, the landing page and the docs use; a reviewer would have been misled about what is deployed and who consumes it.
 **Remediation / evidence:** the README lists every export (checked by a script that reads `src/index.ts` and finds each name in the README) and has a Development section; CLAUDE.md has Commands and Related sections; the facts above are checked against npm and the consumers' manifests; the gate is the canonical annotated text.
+
+### F10 — A failed request repeated the whole address, including any credential in it
+**Severity:** Low   **Disposition:** RESOLVED (2026-12-10, unreleased)
+**Where:** `src/fetch.ts::fetchJson` (the address was the label of the timeout and the not-JSON message).
+**Issue:** found by the first application of the CONF lens (*Never echoed*). `fetchJson(url)` used the address itself as the name of the request, so the message of a timeout, an oversized body or invalid JSON repeated it whole. An address can carry a credential in its user name, password, path or query (`https://user:pass@host/token/abc?key=1`), and these messages are shown on pages and written to logs.
+**Impact:** a credential an operator put in a configured address would appear in a console, a log or a screenshot on the first failure. No consumer in the workspace passes such an address today (they pass public, credential-free addresses, or give their own label), so nothing was exposed; the fix closes it for the next one.
+**Remediation / evidence:** a new `describeUrl(url)` names a request by its origin only (a plain path is kept without its query and fragment; anything unparseable, or with no host, is "the request"); `fetchJson` uses it for the label. `tests/fetch.test.ts` feeds an address with all five parts through three failure paths and asserts none appears, and checks `describeUrl` on its cases. The message for an absolute address is now `https://host is not valid JSON.` (no path). Ships in the next patch.
 
 ---
 
@@ -252,6 +262,27 @@ Personal data: none held. Client-side: `safeStorage` only returns the browser's 
 an anonymous request (`credentials: 'omit'`, no cookie, no referrer override) to the URL the caller passes, so which hosts are contacted is the consumer's row in `PRIVACY_BY_DEFAULT.md`, not this package's. Logs: none. Recorded
 2026-11-21.
 
+
+### B.CONF-1 / B.CONF-2 / B.CONF-3 Configuration inventories (CONF lens, added 2026-12-10)
+
+**B.CONF-1 Inventory.** The package reads no environment variable, file or global; every value is an argument.
+
+| Value | Source | Default | Can carry a credential | Validated | Echoed |
+| --- | --- | --- | --- | --- | --- |
+| `fetchJson` `url` | argument | none | yes (user name, password, path, query) | none: it is the caller's; `fetch` refuses what it cannot parse | origin only (`describeUrl`, F10) |
+| `timeoutMs` | option | 10 000 ms | no | used as given | no |
+| `maxBytes` | option | `DEFAULT_MAX_JSON_BYTES` (1 MiB; `Infinity` lifts it) | no | used as given | the cap, in KiB |
+| `fetcher`, `init` | option | `globalThis.fetch`, none | `init.headers` can | none | never |
+| `safeHref(url)` | argument | none | yes | the whole function: scheme allow-list, no credentials, no controls (F7) | never: it returns `undefined` |
+| `suiExplorerUrl(kind, id, network)`, `walruscanBlobUrl` | arguments | network `testnet` | no | the id is percent-encoded, the network a closed set | never the id's raw form |
+| `describeProblem(problem, { known })` | option | built-in set | no | the `known` map is the caller's | the title and detail the server sent, trimmed |
+
+The inventory equals the README and the TSDoc (DOCS lens): each key above is documented in one of them.
+
+**B.CONF-2 Echo sweep** (2026-12-10): `grep -n '\${' src/*.ts` and `grep -n 'Error(' src/*.ts`. Every message interpolates a label, a size or a status, none an address, apart from the `fetchJson` label (F10, now the origin only). The `label` parameter of `fetchWithTimeout`, `readBoundedText` and `readBoundedJson` is the caller's own words; walrus-storage-kit, the one consumer that calls them directly, passes a fixed phrase ("The relay response").
+
+**B.CONF-3 Duplicated literals.** The 1 MiB default is defined once (`DEFAULT_MAX_JSON_BYTES`) and the README names the constant, not the number. The 10-second default timeout is a literal in `fetchJson` only, stated in its TSDoc. The explorer hosts live in `src/explorer.ts` only. No test keeps a copy equal because there is no second copy.
+
 ---
 
 ## Section C — Test-coverage & hermetic/live split
@@ -281,7 +312,7 @@ Everything is hermetic (injected `fetcher`, fake time zones through `Intl`). The
 - [x] published with provenance; consumers live on testnet
 - [x] CI gates green (audit, type-check, lint, test, build, package contents, Node 24 floor)
 - [x] `SECURITY.md` present
-- [ ] fixes F1–F4 released (0.0.2) — in this wave
+- [x] fixes F1–F4 released (0.0.2) — verified 2026-12-10: `CHANGELOG.md` [0.0.2] 2026-11-01 lists all four (`suiToMist`, the `fetchJson` 1 MiB cap, the `errorMessage` cause bound, the `formatBytes` documentation); the package is at 0.0.5 (`package.json`)
 - [ ] placeholder versions deprecated (F6) — maintainer
 
 ### pre-mainnet
@@ -330,7 +361,7 @@ Everything is hermetic (injected `fetcher`, fake time zones through `Intl`). The
 
 ## Open questions (`OQ#`)
 
-- **OQ1** — Should `DEFAULT_MAX_JSON_BYTES` be a tighter default (e.g. 256 KiB) now that the largest live document is 2 KB? The 1 MiB default is chosen to be safe for future snapshot growth; a consumer that wants less passes `maxBytes`.
+- **OQ1** — Should `DEFAULT_MAX_JSON_BYTES` be a tighter default (e.g. 256 KiB) now that the largest live document is 2 KB? The 1 MiB default is chosen to be safe for future snapshot growth; a consumer that wants less passes `maxBytes`. **Recommendation (not a decision, 2026-12-10):** keep the 1 MiB default.
 
 ## Risks
 
@@ -347,9 +378,11 @@ Everything is hermetic (injected `fetcher`, fake time zones through `Intl`). The
   `0.0.4` latest with SLSA v1 provenance; fifteen consumers all on `^0.0.4`; Dependabot group #2 open, CI green. Re-run after editing: the same commands, all passing; the diff proven comment-only apart from three tests'
   imports (compiled output, parsed YAML, `.gitignore` patterns). Recorded outside the repository: FU-0196 (this package's gate is now identical to design-tokens'). Counts: 8 dispositioned findings + 1 Positive (F7): 6 RESOLVED
   (F1 to F4, F8, F9), 1 ADJUDICATED (F5), 1 DEFERRED (F6).
+- 2026-12-10 — CONF lens first applied (D146). Read every `src/` module for configured values and messages (B.CONF-1/2/3 above); found **F10** (`fetchJson` repeated the whole address, credential included, in its timeout and not-JSON messages) and fixed it with `describeUrl` and an echo test (`tests/fetch.test.ts`). `npx vitest run` (17 files, 119 tests), `tsc --noEmit`, `eslint` and the docs gate pass. Not run: the consumers' suites against the unreleased change (they pin `^0.0.4`). Ships in the next patch.
 
 ## Pre-save consistency checklist (this pass)
 
 - [x] 2026-11-21: Template line cites DOCS, RFC, IOP and PRIV with their registry dates; their front-matter fields, Section B subsections and MUST rows added; F9 recorded in the findings and the log; the deployment status,
   consumers, packaging counts and test counts current.
 
+- 2026-12-10 — gate and follow-up triage at `main` `86b33d3` (version 0.0.5); read-only. The Section D gate "fixes F1–F4 released (0.0.2)" is ticked on `CHANGELOG.md` [0.0.2] 2026-11-01, which names all four fixes. F6 now cites FU-0008. OQ1 carries a recommendation only. Not run: the tests, the audit gate, any npm registry read.

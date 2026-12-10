@@ -7,6 +7,25 @@ type Fetcher = typeof fetch
 /** The body size {@link fetchJson} accepts unless told otherwise: 1 MiB, hundreds of times what any JSON document it reads needs. */
 export const DEFAULT_MAX_JSON_BYTES = 1024 * 1024
 
+/**
+ * How to name a request in a message: its origin only (scheme, host and port), never the user name, password, path or query, because a
+ * configured address can carry a credential in any of those (`https://user:pass@host/token/abc?key=1`). A plain path (`/api/x`) is the app's
+ * own route, so it is kept without its query and fragment. Anything else (a string `new URL` cannot parse) is named only "the request".
+ * @param url - the address that was requested
+ * @returns text safe to put in an error message, a log line or the page
+ */
+export function describeUrl(url: string): string {
+  try {
+    // A scheme with no host (`data:`, `u:p@host/path` read as scheme `u:`) has the opaque origin "null": it names nothing, so say nothing.
+    const origin = new URL(url).origin
+    return origin === 'null' ? 'the request' : origin
+  } catch {
+    // Not absolute. A path that starts with one slash cannot hold a user name or a host; anything else might, so it is not repeated.
+    const path = url.split(/[?#]/)[0] ?? ''
+    return /^\/(?!\/)/.test(path) ? path : 'the request'
+  }
+}
+
 /** A non-2xx response. */
 export class HttpError extends Error {
   /** The HTTP status code the server answered with. */
@@ -35,7 +54,7 @@ export interface FetchJsonOptions {
  * GET a JSON document: `accept: application/json`, no credentials, no cache, a timeout covering headers and body, and a size cap on the
  * body ({@link DEFAULT_MAX_JSON_BYTES} by default). Rejects with an {@link HttpError} for a non-2xx status, and a clear message for a
  * timeout, an oversized body or invalid JSON.
- * @param url - the address to read (the message of every failure names it)
+ * @param url - the address to read (a failure message names its origin only, see {@link describeUrl}, never a user name, path or query)
  * @param options - the timeout, fetch, extra request options and size cap
  * @returns the parsed JSON, as `unknown`: the caller validates its shape
  */
@@ -49,10 +68,10 @@ export async function fetchJson(url: string, options: FetchJsonOptions = {}): Pr
     // No credentials and no cache: a third party's JSON is read as an anonymous, fresh request (no cookie is ever sent).
     { credentials: 'omit', cache: 'no-cache', ...init, headers: { accept: 'application/json', ...(init?.headers as Record<string, string> | undefined) } },
     timeoutMs,
-    url,
+    describeUrl(url),
   )
   if (!res.ok) throw new HttpError(res.status)
-  return readBoundedJson(res, maxBytes, url)
+  return readBoundedJson(res, maxBytes, describeUrl(url))
 }
 
 /**

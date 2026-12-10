@@ -1,12 +1,15 @@
+#!/usr/bin/env node
+// @ts-check
 /**
- * CI dependency gate: run `npm audit` and fail on any high or critical advisory, except those listed in
- * .github/audit-allowlist.json. Each allow-list entry needs a reason and an expiry date, so an accepted advisory is
- * re-reviewed instead of being ignored forever.
+ * mw-audit-gate: the CI dependency gate. It runs `npm audit` and fails on any high or critical advisory, except those listed in
+ * .github/audit-allowlist.json. Each allow-list entry needs a reason and an expiry date, so an accepted advisory is re-reviewed instead of
+ * being ignored forever.
  *
- * Run by the Node CI workflow (`node .github/audit-gate.mjs`) after `npm ci`. Exit 1 on an open advisory or an invalid
- * or expired allow-list entry; 0 otherwise. Identical copies live in the shared packages; `@meddleware/frontend-config`
- * publishes the same gate as `mw-audit-gate`, which the apps run. This package has no dependency on frontend-config (it
- * is a leaf), so it keeps the copy.
+ * Run by every app's Node CI workflow as `npx --no-install mw-audit-gate` after `npm ci`, and by this package's own CI as
+ * `node src/audit-gate.js`. Exit 1 on an open advisory or an invalid or expired allow-list entry; 0 otherwise.
+ *
+ * This file is the source of the gate. The shared packages that cannot depend on this one (design-tokens and web-utils are leaves) keep a
+ * copy of the same text in `.github/audit-gate.mjs`, without the shebang and the type annotations (FU-0196 tracks keeping them identical).
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -53,7 +56,7 @@ try {
   raw = execFileSync('npm', ['audit', '--json'], { encoding: 'utf8', maxBuffer: 64 << 20 })
 } catch (err) {
   // npm audit exits non-zero whenever it reports anything; the JSON is still on stdout.
-  raw = err.stdout
+  raw = /** @type {{ stdout: string }} */ (err).stdout
 }
 const report = JSON.parse(raw)
 // An audit that could not run (no network, a registry error) fails closed rather than passing silently.

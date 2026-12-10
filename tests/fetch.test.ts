@@ -4,7 +4,7 @@
  * stand-in, so no test touches the network.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { DEFAULT_MAX_JSON_BYTES, HttpError, fetchJson, fetchWithTimeout, readBoundedJson, readBoundedText } from '../src/fetch.js'
+import { DEFAULT_MAX_JSON_BYTES, HttpError, describeUrl, fetchJson, fetchWithTimeout, readBoundedJson, readBoundedText } from '../src/fetch.js'
 
 /** A JSON response for a stand-in fetch. */
 const json = (body: unknown, init?: ResponseInit) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' }, ...init })
@@ -41,6 +41,43 @@ describe('fetchJson', () => {
   it('names the URL when the body is not JSON', async () => {
     const fetcher = (async () => new Response('<html>', { status: 200 })) as typeof fetch
     await expect(fetchJson('/x', { fetcher })).rejects.toThrow('/x is not valid JSON.')
+    // An absolute address is named by its origin only.
+    await expect(fetchJson('https://api.example.com/v1/list', { fetcher })).rejects.toThrow('https://api.example.com is not valid JSON.')
+  })
+
+  // The echo check (CONF lens): an address that carries a user name, a password, a token in the path and a key in the query must not
+  // appear in any failure message, whichever way the request fails.
+  it('never repeats a credential in the address when a request fails', async () => {
+    const secret = 'https://alice:hunter2@api.example.com/t0ken-abc123/list?apikey=KEY456#frag789'
+    const parts = ['alice', 'hunter2', 't0ken-abc123', 'KEY456', 'frag789']
+    const messages: string[] = []
+    // Four ways to fail: not JSON, too large, a status, and a deadline that passes.
+    const bad = (async () => new Response('<html>', { status: 200 })) as typeof fetch
+    const big = (async () => new Response('x'.repeat(2048), { status: 200 })) as typeof fetch
+    const hung = ((_u: string, init: RequestInit) =>
+      new Promise((_r, reject) => {
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason))
+      })) as unknown as typeof fetch
+    for (const [fetcher, extra] of [[bad, {}], [big, { maxBytes: 1024 }], [hung, { timeoutMs: 5 }]] as const) {
+      try {
+        await fetchJson(secret, { fetcher, ...extra })
+      } catch (e) {
+        messages.push(String((e as Error).message))
+      }
+    }
+    expect(messages).toHaveLength(3)
+    for (const m of messages) for (const part of parts) expect(m).not.toContain(part)
+    // The origin is still there, so the message says which service.
+    for (const m of messages) expect(m).toContain('https://api.example.com')
+  })
+
+  it('describes an address by its origin, a plain path without its query, and anything else as the request', () => {
+    expect(describeUrl('https://u:p@host.example:8443/a/b?c=d#e')).toBe('https://host.example:8443')
+    expect(describeUrl('/api/x?token=1#f')).toBe('/api/x')
+    // A scheme-less authority could hold a user name, and a protocol-relative address a host: neither is repeated.
+    expect(describeUrl('u:p@host/path')).toBe('the request')
+    expect(describeUrl('//host/path')).toBe('the request')
+    expect(describeUrl('')).toBe('the request')
   })
 
   it('times out with a message naming the request', async () => {
