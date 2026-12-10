@@ -9,10 +9,11 @@ This page lists what the project speaks today, what is planned, what was conside
 - RFC 3339 dates
 - Exact amounts without floating point
 - safeHref: only absolute http(s) URLs reach a link
+- RFC 9457 problem details: parseProblem and describeProblem, tested with the RFC's own examples (in the next release)
 
 ## Planned
 
-- An RFC 9457 problem-details parser and renderer
+- Every service answering application/problem+json, and the tools showing its sentences
 
 ## Considered, not applicable
 
