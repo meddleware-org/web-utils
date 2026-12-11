@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-12-11
+
+- `matchProblem` (new, exported) and `describeProblem` find a row of the caller's table by the problem `type`, then by the stable code a first-party API sends as the extension member `code` (else `error`), then by the HTTP status as a string. Our own APIs answer `type: about:blank` and name the case in the code (D178), so a table keyed by code works with them; a table keyed by type URI works as before. Keys are own properties only (FU-0279).
+
 ## [0.0.7] - 2026-12-10
 
 - `fetchJson` attaches the failed response's RFC 9457 problem to the `HttpError` it throws (`error.problem`: read with the 64 KiB cap, never throwing, `about:blank` with the status phrase when the body is not a problem document), so a tool can show `describeProblem` (a sentence and a next step) instead of a bare status (FU-0185). The bounded body reads moved to `bounded.ts` (same exports) to keep the module graph acyclic.

@@ -118,14 +118,28 @@ export async function parseProblem(response: Response): Promise<Problem> {
 }
 
 /**
- * Turn a problem into a plain sentence and a next step, from a table the caller supplies (the copy standard: say what happened and what to do, never a code).
- * An unknown type yields the problem's own title and no next step.
+ * The row of the caller's table that fits a problem, or undefined. Keys are tried most specific first: the problem `type` (a URI), then the stable code a first-party API sends as the
+ * extension member `code` (else `error`), then the HTTP status as a string (`'404'`). Our own APIs answer `type: about:blank` and name the case in the code (D178), so the code is the key that counts.
  * @param problem - the parsed problem
- * @param options - `known`: problem type URI to its sentence and next step
+ * @param known - the caller's table
+ * @returns the matching row, if any
+ */
+export function matchProblem(problem: Problem, known: Readonly<Record<string, KnownProblem>>): KnownProblem | undefined {
+  // `about:blank` names no case, so it is never a key: an own-property lookup keeps `__proto__` and friends out of the table.
+  const own = (key: string | undefined): KnownProblem | undefined => (key !== undefined && Object.hasOwn(known, key) ? known[key] : undefined)
+  const code = text(problem.extensions.code) ?? text(problem.extensions.error)
+  return (problem.type === 'about:blank' ? undefined : own(problem.type)) ?? own(code) ?? own(String(problem.status))
+}
+
+/**
+ * Turn a problem into a plain sentence and a next step, from a table the caller supplies (the copy standard: say what happened and what to do, never a code).
+ * The row is found by {@link matchProblem} (type, then the extension code, then the status). No row yields the problem's own title and no next step.
+ * @param problem - the parsed problem
+ * @param options - `known`: problem type URI, stable code or status to its sentence and next step
  * @returns the sentence and, when the table has one, the next step
  */
 export function describeProblem(problem: Problem, options: { known: Readonly<Record<string, KnownProblem>> }): Described {
-  const row = options.known[problem.type]
+  const row = matchProblem(problem, options.known)
   if (row) return row.next ? { sentence: row.sentence, next: row.next } : { sentence: row.sentence }
   // Never an empty sentence: the title, else the status, else a fixed phrase.
   return { sentence: problem.title || (problem.status ? `The request failed (HTTP ${problem.status}).` : 'The request failed.') }

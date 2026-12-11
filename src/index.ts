@@ -29,7 +29,7 @@ export { monthGrid, shiftMonth, monthNames, weekdayNames, MONTHS, WEEKDAYS } fro
 export type { Cell } from './calendar.js'
 export { errorMessage } from './errors.js'
 // RFC 9457 problem details: read an error response, then say it in plain words from the caller's own table (INTEROP_PRIMITIVES.md P1).
-export { parseProblem, describeProblem } from './problem.js'
+export { parseProblem, describeProblem, matchProblem } from './problem.js'
 export type { Problem, Described, KnownProblem } from './problem.js'
 export { createGeneration, createOperationScope } from './async.js'
 export type { Generation, OperationScope, OperationToken } from './async.js'
