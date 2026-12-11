@@ -28,6 +28,27 @@ describe('fetchJson', () => {
     expect(init.headers).toEqual({ accept: 'application/json', 'x-a': '1' })
   })
 
+  // The problem document (RFC 9457) the server sent is on the error, so a tool can show a sentence and a next step and not only the status.
+  it('attaches the RFC 9457 problem of a failed response to the error', async () => {
+    const body = JSON.stringify({ type: 'about:blank', title: 'Too Many Requests', status: 429, detail: 'slow down', retryAfter: 30 })
+    const fetcher = (async () => new Response(body, { status: 429, headers: { 'content-type': 'application/problem+json' } })) as typeof fetch
+    const e = await fetchJson('https://x.test/a', { fetcher }).catch((x: unknown) => x)
+    expect(e).toBeInstanceOf(HttpError)
+    const problem = (e as HttpError).problem
+    expect(problem).toMatchObject({ type: 'about:blank', title: 'Too Many Requests', status: 429, detail: 'slow down' })
+    // An extension member the API sends rides along for the caller to read.
+    expect(problem?.extensions.retryAfter).toBe(30)
+  })
+
+  // A proxy's HTML page, an empty body or text is not a problem document: the error still carries a safe fallback.
+  it('falls back to the status phrase when the failure body is not a problem document', async () => {
+    const fetcher = (async () => new Response('<html>bad gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } })) as typeof fetch
+    const e = (await fetchJson('https://x.test/a', { fetcher }).catch((x: unknown) => x)) as HttpError
+    expect(e.status).toBe(502)
+    expect(e.problem).toMatchObject({ type: 'about:blank', status: 502, title: 'Bad Gateway' })
+    expect(e.problem?.detail).toBeUndefined()
+  })
+
   // The status is on the error so a caller can tell a 404 (nothing there) from a 503 (try again).
   it('rejects a non-2xx response with the status', async () => {
     const fetcher = (async () => new Response('down', { status: 503 })) as typeof fetch

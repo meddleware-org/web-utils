@@ -1,7 +1,7 @@
 // RFC 9457 problem details (`application/problem+json`): one parser for the errors the platform's services and the upload relay answer with, and
 // one renderer that turns a problem type into a plain sentence and a next step, so no tool shows a raw code (INTEROP_PRIMITIVES.md P1, FU-0185).
 // Framework-free: no Vue, no DOM at import time. The members `detail` and any extension are TEXT: render them with text interpolation, never as HTML.
-import { readBoundedText } from './fetch.js'
+import { readBoundedText } from './bounded.js'
 import { safeHref } from './safe-href.js'
 
 /** The most of a response body that is read for a problem document: 64 KiB, far more than any problem needs. */

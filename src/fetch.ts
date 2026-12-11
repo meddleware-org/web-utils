@@ -1,6 +1,11 @@
 // Bounded network reads. Every request has a timeout, and a response body is read with a size cap before it is parsed, so a slow or
 // oversized reply from a third party fails with a clear message instead of stalling the page.
 
+import { readBoundedJson } from './bounded.js'
+import { parseProblem, type Problem } from './problem.js'
+
+export { readBoundedJson, readBoundedText } from './bounded.js'
+
 /** The shape of `fetch`, so a test can pass a stand-in. */
 type Fetcher = typeof fetch
 
@@ -30,11 +35,17 @@ export function describeUrl(url: string): string {
 export class HttpError extends Error {
   /** The HTTP status code the server answered with. */
   readonly status: number
-  /** @param status - the response's status code */
-  constructor(status: number) {
+  /** The RFC 9457 problem the server answered with (`about:blank` with the status phrase when it sent none), for a tool to show with `describeProblem`. */
+  readonly problem?: Problem
+  /**
+   * @param status - the response's status code
+   * @param problem - the parsed problem document, when the caller read one
+   */
+  constructor(status: number, problem?: Problem) {
     super(`HTTP ${status}`)
     this.name = 'HttpError'
     this.status = status
+    if (problem) this.problem = problem
   }
 }
 
@@ -52,7 +63,7 @@ export interface FetchJsonOptions {
 
 /**
  * GET a JSON document: `accept: application/json`, no credentials, no cache, a timeout covering headers and body, and a size cap on the
- * body ({@link DEFAULT_MAX_JSON_BYTES} by default). Rejects with an {@link HttpError} for a non-2xx status, and a clear message for a
+ * body ({@link DEFAULT_MAX_JSON_BYTES} by default). Rejects with an {@link HttpError} for a non-2xx status (its `problem` holds the parsed RFC 9457 body), and a clear message for a
  * timeout, an oversized body or invalid JSON.
  * @param url - the address to read (a failure message names its origin only, see {@link describeUrl}, never a user name, path or query)
  * @param options - the timeout, fetch, extra request options and size cap
@@ -70,7 +81,8 @@ export async function fetchJson(url: string, options: FetchJsonOptions = {}): Pr
     timeoutMs,
     describeUrl(url),
   )
-  if (!res.ok) throw new HttpError(res.status)
+  // A failure carries its problem document (RFC 9457), read with a size cap and never throwing, so a tool can say what happened and what to do next.
+  if (!res.ok) throw new HttpError(res.status, await parseProblem(res))
   return readBoundedJson(res, maxBytes, describeUrl(url))
 }
 
@@ -93,68 +105,5 @@ export async function fetchWithTimeout(fetcher: Fetcher, url: string, init: Requ
       throw new Error(`${label} timed out after ${Math.round(timeoutMs / 1000)}s.`, { cause: e })
     }
     throw e
-  }
-}
-
-/**
- * Read a response body as UTF-8 text, refusing more than `maxBytes`. A declared `Content-Length` over the cap fails before any byte
- * is read; a body that grows past it is cancelled.
- * @param res - the response
- * @param maxBytes - the most bytes to accept
- * @param label - what to call the body in the error message
- * @returns the body decoded as UTF-8 (an empty string when there is no body)
- */
-export async function readBoundedText(res: Response, maxBytes: number, label: string): Promise<string> {
-  const tooLarge = (): Error => new Error(`${label} is larger than ${Math.round(maxBytes / 1024)} KiB; refusing to read it.`)
-  // The declared length is checked first so an honest oversized body is refused without reading a byte; a missing header gives 0 and passes.
-  const declared = Number(res.headers.get('content-length'))
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    await res.body?.cancel().catch(() => undefined)
-    throw tooLarge()
-  }
-  if (!res.body) return ''
-  const reader = res.body.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
-  try {
-    // The declared length can lie or be absent (chunked), so the bytes actually read are counted too.
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => undefined)
-        throw tooLarge()
-      }
-      chunks.push(value)
-    }
-  } catch (e) {
-    if (e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
-      throw new Error(`${label} timed out while reading.`, { cause: e })
-    }
-    throw e
-  }
-  const bytes = new Uint8Array(total)
-  let at = 0
-  for (const c of chunks) {
-    bytes.set(c, at)
-    at += c.byteLength
-  }
-  return new TextDecoder().decode(bytes)
-}
-
-/**
- * {@link readBoundedText}, then `JSON.parse`; invalid JSON rejects with a message naming `label`.
- * @param res - the response
- * @param maxBytes - the most bytes to accept
- * @param label - what to call the body in the error messages
- * @returns the parsed JSON, as `unknown`
- */
-export async function readBoundedJson(res: Response, maxBytes: number, label: string): Promise<unknown> {
-  const text = await readBoundedText(res, maxBytes, label)
-  try {
-    return JSON.parse(text)
-  } catch (e) {
-    throw new Error(`${label} is not valid JSON.`, { cause: e })
   }
 }
