@@ -136,30 +136,36 @@ describe('matchProblem and the keys of a first-party API', () => {
   /** A problem as our own APIs answer: `about:blank`, the case named in an extension member. */
   const own = (extensions: Record<string, unknown>, status = 409) => ({ type: 'about:blank', title: 'Conflict', status, extensions })
 
+  // Our own APIs name the case in `code` (link-in-bio, chain-payments) or `error` (content hub, indexer).
   it('finds a row by the extension `code`, then by `error`', () => {
     expect(matchProblem(own({ code: 'conflict' }), known)?.sentence).toBe('That conflicts with what is stored.')
     expect(matchProblem(own({ error: 'conflict' }), known)?.sentence).toBe('That conflicts with what is stored.')
   })
 
+  // A gateway or proxy answers without any code, so the status is the last key tried.
   it('finds a row by the HTTP status when no code matches', () => {
     expect(matchProblem(own({ code: 'other' }, 404), known)?.sentence).toBe('That is gone.')
   })
 
+  // Most specific first: a type URI beats a code, which beats the status.
   it('prefers the type over the code, and a code over the status', () => {
     expect(matchProblem({ ...own({ code: 'conflict' }), type: 'https://example.com/probs/specific' }, known)?.sentence).toBe('The specific case.')
     expect(matchProblem(own({ code: 'conflict' }, 404), known)?.sentence).toBe('That conflicts with what is stored.')
   })
 
+  // A server-controlled code must not reach `Object.prototype` members of the caller's table.
   it('never takes a prototype member as a key', () => {
     expect(matchProblem(own({ code: '__proto__' }, 418), known)).toBeUndefined()
     expect(matchProblem(own({ code: 'constructor' }, 418), known)).toBeUndefined()
     expect(matchProblem({ type: 'about:blank', title: '', status: 418, extensions: { code: 'toString' } }, known)).toBeUndefined()
   })
 
+  // The extension members are unvalidated JSON: a number is not a key.
   it('ignores a code that is not text', () => {
     expect(matchProblem(own({ code: 7 }, 418), known)).toBeUndefined()
   })
 
+  // The renderer on top of the matcher: the row's words, or the problem's own title when nothing matches.
   it('describeProblem uses the code and falls back to the title', () => {
     expect(describeProblem(own({ code: 'conflict' }), { known })).toEqual({ sentence: 'That conflicts with what is stored.', next: 'Reload and check.' })
     expect(describeProblem(own({ code: 'nothing' }, 418), { known })).toEqual({ sentence: 'Conflict' })
